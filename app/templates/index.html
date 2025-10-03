@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Azure Tenant Audit & Cleanup Tool">
+    <title>Azure Tenant Audit & Cleanup</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-cloud-check-fill"></i> Azure Tenant Audit
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#dashboard" data-section="dashboard">
+                            <i class="bi bi-speedometer2"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#subscriptions" data-section="subscriptions">
+                            <i class="bi bi-layers"></i> Subscriptions
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#resources" data-section="resources">
+                            <i class="bi bi-box-seam"></i> Resources
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#advisor" data-section="advisor">
+                            <i class="bi bi-lightbulb"></i> Advisor
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#defender" data-section="defender">
+                            <i class="bi bi-shield-check"></i> Defender
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#cleanup" data-section="cleanup">
+                            <i class="bi bi-trash"></i> Cleanup
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4 px-4">
+        <!-- Dashboard Section -->
+        <div id="dashboard-section" class="content-section active">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h2><i class="bi bi-speedometer2"></i> Tenant Overview</h2>
+                    <p class="text-muted">Comprehensive view of your Azure environment</p>
+                </div>
+            </div>
+
+            <!-- Auth Status -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="alert alert-info" id="auth-status">
+                        <i class="bi bi-hourglass-split"></i> Checking authentication...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <div class="card summary-card">
+                        <div class="card-body">
+                            <h5 class="card-title"><i class="bi bi-layers text-primary"></i> Subscriptions</h5>
+                            <h2 id="total-subscriptions">-</h2>
+                            <small class="text-muted"><span id="enabled-subscriptions">-</span> enabled</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card summary-card success">
+                        <div class="card-body">
+                            <h5 class="card-title"><i class="bi bi-box-seam text-success"></i> Resources</h5>
+                            <h2 id="total-resources">-</h2>
+                            <small class="text-muted">Across all subscriptions</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card summary-card warning">
+                        <div class="card-body">
+                            <h5 class="card-title"><i class="bi bi-lightbulb text-warning"></i> Advisor</h5>
+                            <h2 id="advisor-recommendations">-</h2>
+                            <small class="text-muted">Recommendations</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card summary-card danger">
+                        <div class="card-body">
+                            <h5 class="card-title"><i class="bi bi-shield-exclamation text-danger"></i> Defender</h5>
+                            <h2 id="defender-findings">-</h2>
+                            <small class="text-muted">Security findings</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="row g-3">
+                <div class="col-md-7">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="bi bi-bar-chart-fill"></i> Resources by Type (Top 10)</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="resourceTypeChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="bi bi-pie-chart-fill"></i> Resources by Location</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="resourceLocationChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subscriptions Section -->
+        <div id="subscriptions-section" class="content-section">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h2><i class="bi bi-layers"></i> Subscriptions</h2>
+                    <p class="text-muted">All subscriptions in your tenant</p>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Subscription ID</th>
+                                            <th>State</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="subscriptions-tbody">
+                                        <tr>
+                                            <td colspan="4" class="text-center">
+                                                <div class="spinner-border" role="status"></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resources Section -->
+        <div id="resources-section" class="content-section">
+            <div class="row mb-4">
+                <div class="col-12 d-flex justify-content-between align-items-center flex-wrap">
+                    <div>
+                        <h2><i class="bi bi-box-seam"></i> Resources</h2>
+                        <p class="text-muted">All resources across subscriptions</p>
+                    </div>
+                    <div>
+                        <button class="btn btn-primary" id="export-json-btn">
+                            <i class="bi bi-download"></i> Export JSON
+                        </button>
+                        <button class="btn btn-success" id="export-csv-btn">
+                            <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Filters -->
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <input type="text" class="form-control" id="resource-search" 
+                           placeholder="🔍 Search resources by name, type, or resource group...">
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" id="resource-type-filter">
+                        <option value="">All Types</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" id="resource-location-filter">
+                        <option value="">All Locations</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Type</th>
+                                            <th>Resource Group</th>
+                                            <th>Location</th>
+                                            <th>Subscription</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="resources-tbody">
+                                        <tr>
+                                            <td colspan="6" class="text-center">
+                                                <div class="spinner-border" role="status"></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Advisor Section -->
+        <div id="advisor-section" class="content-section">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h2><i class="bi bi-lightbulb"></i> Azure Advisor Recommendations</h2>
+                    <p class="text-muted">Optimize your Azure resources with best practices</p>
+                </div>
+            </div>
+            
+            <!-- Category Summary -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="bi bi-currency-dollar text-warning" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">Cost</h6>
+                            <h3 id="advisor-cost">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="bi bi-speedometer2 text-info" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">Performance</h6>
+                            <h3 id="advisor-performance">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="bi bi-shield-check text-danger" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">Security</h6>
+                            <h3 id="advisor-security">-</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="bi bi-check-circle text-success" style="font-size: 2rem;"></i>
+                            <h6 class="mt-2">Reliability</h6>
+                            <h3 id="advisor-reliability">-</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Category</th>
+                                            <th>Impact</th>
+                                            <th>Problem</th>
+                                            <th>Solution</th>
+                                            <th>Impacted Resource</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="advisor-tbody">
+                                        <tr>
+                                            <td colspan="5" class="text-center">
+                                                <div class="spinner-border" role="status"></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Defender Section -->
+        <div id="defender-section" class="content-section">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h2><i class="bi bi-shield-check"></i> Microsoft Defender for Cloud</h2>
+                    <p class="text-muted">Security recommendations and alerts</p>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Severity</th>
+                                            <th>Status</th>
+                                            <th>Recommendation</th>
+                                            <th>Description</th>
+                                            <th>Resource</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="defender-tbody">
+                                        <tr>
+                                            <td colspan="5" class="text-center">
+                                                <div class="spinner-border" role="status"></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cleanup Section -->
+        <div id="cleanup-section" class="content-section">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <h2><i class="bi bi-trash"></i> Resource Cleanup</h2>
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <strong>Warning:</strong> Deletion operations are permanent and cannot be undone!
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row g-4 mb-4">
+                <!-- Delete Individual Resource -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-warning">
+                            <h5 class="mb-0"><i class="bi bi-box-seam"></i> Delete Individual Resource</h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="delete-resource-form">
+                                <div class="mb-3">
+                                    <label for="resource-id-delete" class="form-label">Resource ID</label>
+                                    <input type="text" class="form-control" id="resource-id-delete" required 
+                                           placeholder="/subscriptions/.../resourceGroups/.../providers/...">
+                                    <small class="form-text text-muted">Enter the full Azure Resource ID</small>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="api-version" class="form-label">API Version (optional)</label>
+                                    <input type="text" class="form-control" id="api-version" value="2021-04-01">
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="confirm-delete-resource" required>
+                                    <label class="form-check-label" for="confirm-delete-resource">
+                                        I understand this action cannot be undone
+                                    </label>
+                                </div>
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="bi bi-trash"></i> Delete Resource
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Delete Resource Group -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-danger text-white">
+                            <h5 class="mb-0"><i class="bi bi-folder-x"></i> Delete Resource Group</h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="delete-rg-form">
+                                <div class="mb-3">
+                                    <label for="subscription-id-delete" class="form-label">Subscription</label>
+                                    <select class="form-select" id="subscription-id-delete" required>
+                                        <option value="">Select subscription...</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="rg-name-delete" class="form-label">Resource Group Name</label>
+                                    <input type="text" class="form-control" id="rg-name-delete" required>
+                                </div>
+                                <div class="alert alert-danger">
+                                    <i class="bi bi-exclamation-triangle-fill"></i>
+                                    This will delete the resource group and ALL resources within it!
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="confirm-delete-rg" required>
+                                    <label class="form-check-label" for="confirm-delete-rg">
+                                        I understand all resources in this group will be permanently deleted
+                                    </label>
+                                </div>
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="bi bi-trash"></i> Delete Resource Group
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deletion History -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="bi bi-clock-history"></i> Deletion History</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Timestamp</th>
+                                            <th>Type</th>
+                                            <th>Resource</th>
+                                            <th>Status</th>
+                                            <th>Message</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="deletion-history">
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted">No deletions yet</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="notification-toast" class="toast" role="alert">
+            <div class="toast-header">
+                <strong class="me-auto">Notification</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
